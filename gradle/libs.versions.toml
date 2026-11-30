@@ -1,12 +1,12 @@
 [versions]
-asm = '9.10.1'
+asm = '9.11.1'
 commons-lang3 = '3.20.0' # Do not update
 diffpatch = 'cde1224' # Do not update
 fernflower = '1.0.0'
-flatlaf = '3.7.2'
+flatlaf = '3.8'
 jansi = '2.4.2' # Do not update
-json = '20260719'
-mapping-io = '0.9.1'
+json = '20260814'
+mapping-io = '0.9.2'
 rdi = '1.1'
 shadow-plugin = '8.3.1' # Do not update
 
