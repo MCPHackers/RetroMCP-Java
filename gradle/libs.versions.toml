@@ -2,7 +2,7 @@
 asm = '9.11.1'
 commons-lang3 = '3.20.0' # Do not update
 diffpatch = 'cde1224' # Do not update
-fernflower = '1.0.0'
+fernflower = '1178fac070'
 flatlaf = '3.8'
 jansi = '2.4.2' # Do not update
 json = '20260814'
@@ -18,7 +18,7 @@ asm-tree = { module = "org.ow2.asm:asm-tree", version.ref = "asm" }
 asm-util = { module = "org.ow2.asm:asm-util", version.ref = "asm" }
 commons-lang3 = { module = "org.apache.commons:commons-lang3", version.ref = "commons-lang3" }
 diffpatch = { module = "com.github.MCPHackers:DiffPatch", version.ref = "diffpatch" }
-fernflower = { module = "io.github.lassebq:fernflower", version.ref = "fernflower" }
+fernflower = { module = "com.github.MCPHackers:Fernflower", version.ref = "fernflower" }
 flatlaf = { module = "com.formdev:flatlaf", version.ref = "flatlaf" }
 jansi = { module = "org.fusesource.jansi:jansi", version.ref = "jansi" }
 json = { module = "org.json:json", version.ref = "json" }
