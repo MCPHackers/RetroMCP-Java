@@ -1,12 +1,17 @@
 package org.mcphackers.mcp.tools.versions;
 
 import java.io.IOException;
+import java.net.MalformedURLException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map.Entry;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 import org.json.JSONObject;
 import org.mcphackers.mcp.DownloadListener;
@@ -15,7 +20,6 @@ import org.mcphackers.mcp.MCPPaths;
 import org.mcphackers.mcp.tasks.Task.Side;
 import org.mcphackers.mcp.tools.FileUtil;
 import org.mcphackers.mcp.tools.Util;
-import org.mcphackers.mcp.tools.versions.json.Artifact;
 import org.mcphackers.mcp.tools.versions.json.AssetIndex;
 import org.mcphackers.mcp.tools.versions.json.AssetIndex.Asset;
 import org.mcphackers.mcp.tools.versions.json.DependDownload;
@@ -25,6 +29,7 @@ import org.mcphackers.mcp.tools.versions.json.Version;
 public class DownloadData {
 
 	private final Path gameDir;
+	private final Path serverJar;
 	public int totalSize;
 	protected List<Download> downloadQueue = new ArrayList<>();
 	protected AssetIndex assets;
@@ -35,26 +40,12 @@ public class DownloadData {
 
 	public DownloadData(MCP mcp, Path libraries, Path gameDir, Path client, Path server, Version version) {
 		this.gameDir = gameDir;
+		this.serverJar = server;
 		if (mcp.getOptions().getSide().includesClient()) {
 			queueDownload(version.downloads.artifacts.get("client"), client);
 		}
-		Artifact serverArtifact = version.downloads.artifacts.get("server");
-		if (mcp.getOptions().getSide().includesServer() && serverArtifact != null) {
-			Path serverOut = server;
-			if (serverArtifact.url.endsWith(".zip")) {
-				serverOut = server.getParent().resolve("minecraft_server.zip");
-			}
-			queueDownload(serverArtifact, serverOut);
-			if (serverArtifact.url.endsWith(".zip")) {
-				try {
-					FileUtil.extractByExtension(serverOut, serverOut.getParent(), ".jar");
-					if (Files.exists(serverOut.getParent().resolve("minecraft-server.jar"))) {
-						Files.move(serverOut.getParent().resolve("minecraft-server.jar"), server);
-					}
-				} catch (IOException e) {
-					e.printStackTrace();
-				}
-			}
+		if (mcp.getOptions().getSide().includesServer()) {
+			queueDownload(version.downloads.artifacts.get("server"), server);
 		}
 		for (DependDownload dependencyDownload : version.libraries) {
 			if (Rule.apply(dependencyDownload.rules)) {
@@ -131,6 +122,39 @@ public class DownloadData {
 		}
 	}
 
+	private static boolean isZipUrl(String url) {
+		if (url == null) {
+			return false;
+		}
+		try {
+			return new URL(url).getPath().toLowerCase(Locale.ROOT).endsWith(".zip");
+		} catch (MalformedURLException exception) {
+			return false;
+		}
+	}
+
+	private static void extractJarFromZipUrl(String url, Path targetJar) throws IOException {
+		Path normalizedTarget = targetJar.toAbsolutePath().normalize();
+		try (ZipInputStream zipStream = new ZipInputStream(FileUtil.openURLStream(new URL(url)))) {
+			ZipEntry entry;
+			while ((entry = zipStream.getNextEntry()) != null) {
+				if (!entry.isDirectory() && entry.getName().toLowerCase(Locale.ROOT).endsWith(".jar")) {
+					Path targetDirectory = normalizedTarget.getParent();
+					Files.createDirectories(targetDirectory);
+					Path tempFile = Files.createTempFile(targetDirectory, "extract-", ".jar.tmp");
+					try {
+						Files.copy(zipStream, tempFile, StandardCopyOption.REPLACE_EXISTING);
+						Files.move(tempFile, normalizedTarget, StandardCopyOption.REPLACE_EXISTING);
+					} finally {
+						Files.deleteIfExists(tempFile);
+					}
+					return;
+				}
+			}
+		}
+		throw new IOException("No JAR entry found in " + url);
+	}
+
 	public void queueDownload(IDownload dl, Path baseDir) {
 		if (dl == null) {
 			return;
@@ -147,10 +171,15 @@ public class DownloadData {
 			// if downloadPath is null then baseDir is the location of downloaded file.
 			Path file = path == null ? baseDir : baseDir.resolve(path);
 			listener.notify(dl.download, totalSize);
-			if (!Files.exists(file) || (download.verify() && !download.downloadHash().equals(Util.getSHA1(file)))) {
+			String url = download.downloadURL();
+			if (file.equals(serverJar) && isZipUrl(url)) {
+				if (!Files.exists(file)) {
+					extractJarFromZipUrl(url, file);
+				}
+			} else if (!Files.exists(file) || (download.verify() && !download.downloadHash().equals(Util.getSHA1(file)))) {
 				Path parent = file.getParent();
 				if (parent != null) Files.createDirectories(parent);
-				FileUtil.downloadFile(download.downloadURL(), file);
+				FileUtil.downloadFile(url, file);
 			}
 		}
 	}
